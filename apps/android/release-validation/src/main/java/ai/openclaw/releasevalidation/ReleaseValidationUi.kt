@@ -253,7 +253,7 @@ internal class ReleaseValidationUi(
         if (!device.hasObject(By.pkg(candidatePackage).scrollable(true))) break
         swipe(forward = false)
       }
-      horizontalSwipe(forward)
+      pageWear(forward)
     }
     error("Native Wear $expected page was not reachable")
   }
@@ -471,11 +471,19 @@ internal class ReleaseValidationUi(
     return true
   }
 
-  private fun horizontalSwipe(forward: Boolean) {
-    val left = device.displayWidth * 18 / 100
-    val right = device.displayWidth * 82 / 100
-    val y = device.displayHeight / 2
-    assertTrue(device.swipe(if (forward) right else left, y, if (forward) left else right, y, 20))
+  private fun pageWear(forward: Boolean) {
+    val action = if (forward) AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_RIGHT else AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_LEFT
+
+    fun outerPager(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+      if (node.packageName?.toString() == candidatePackage && node.isVisibleToUser && node.isEnabled && action in node.actionList) return node
+      repeat(node.childCount) { index ->
+        node.getChild(index)?.let { child -> outerPager(child)?.let { return it } }
+      }
+      return null
+    }
+
+    val pager = checkNotNull(automation.rootInActiveWindow?.let(::outerPager)) { "Native Wear home pager was not exposed" }
+    assertTrue("Native Wear home paging was rejected", pager.performAction(action.id))
     device.waitForIdle(500)
   }
 
